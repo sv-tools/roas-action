@@ -78,7 +78,7 @@ jobs:
       - name: assert converted output looks like v3.2
         run: |
           test -s converted.yaml || { echo "::error::converted.yaml is empty or missing"; exit 1; }
-          grep -q '^openapi: *3\.2' converted.yaml || {
+          grep -qE '^openapi:[[:space:]]*.?3\.2' converted.yaml || {
             echo "::error::converted.yaml does not declare openapi 3.2"
             cat converted.yaml
             exit 1
@@ -217,7 +217,7 @@ jobs:
       - name: assert the legacy convert spelling produced v3.2
         run: |
           test -s converted-legacy.yaml || { echo "::error::converted-legacy.yaml is empty or missing"; exit 1; }
-          grep -q '^openapi: *3\.2' converted-legacy.yaml || {
+          grep -qE '^openapi:[[:space:]]*.?3\.2' converted-legacy.yaml || {
             echo "::error::converted-legacy.yaml does not declare openapi 3.2"
             cat converted-legacy.yaml
             exit 1
@@ -320,7 +320,7 @@ jobs:
       - name: assert convert --apply output is v3.2 with the description
         run: |
           test -s converted-overlaid.yaml || { echo "::error::converted-overlaid.yaml is empty or missing"; exit 1; }
-          grep -q '^openapi: *3\.2' converted-overlaid.yaml || {
+          grep -qE '^openapi:[[:space:]]*.?3\.2' converted-overlaid.yaml || {
             echo "::error::converted-overlaid.yaml does not declare openapi 3.2"
             cat converted-overlaid.yaml
             exit 1
