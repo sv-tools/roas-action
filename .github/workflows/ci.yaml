@@ -693,3 +693,105 @@ jobs:
             exit 1
           fi
           echo "OK: asyncapi convert correctly rejected missing 'to' input"
+
+      - name: asyncapi generate Rust types with validation
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          target: rust
+          out: generated-asyncapi-rust
+          label: events
+          validate: 'true'
+
+      - name: assert generated AsyncAPI Rust types and manifest exist
+        run: |
+          test -s generated-asyncapi-rust/events.rs || { echo "::error::generated-asyncapi-rust/events.rs is empty or missing"; exit 1; }
+          test -s generated-asyncapi-rust/.roas-codegen-events-rust.json || { echo "::error::manifest is missing"; exit 1; }
+          grep -q 'pub struct LightMeasuredPayload' generated-asyncapi-rust/events.rs || {
+            echo "::error::generated-asyncapi-rust/events.rs missing LightMeasuredPayload struct"
+            cat generated-asyncapi-rust/events.rs
+            exit 1
+          }
+          grep -q 'pub struct LightMeasuredHeaders' generated-asyncapi-rust/events.rs || {
+            echo "::error::generated-asyncapi-rust/events.rs missing LightMeasuredHeaders struct"
+            cat generated-asyncapi-rust/events.rs
+            exit 1
+          }
+          grep -q 'fn validate' generated-asyncapi-rust/events.rs || {
+            echo "::error::generated-asyncapi-rust/events.rs missing validate method"
+            cat generated-asyncapi-rust/events.rs
+            exit 1
+          }
+          echo "OK: asyncapi generate wrote Rust types with validation and manifest"
+
+      - name: asyncapi generate print-context
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          target: rust
+          out: generated-asyncapi-context-out
+          print-context: 'true'
+          output-file: asyncapi-codegen-context.json
+
+      - name: assert asyncapi print-context emitted JSON
+        run: |
+          test -s asyncapi-codegen-context.json || { echo "::error::asyncapi-codegen-context.json is empty or missing"; exit 1; }
+          grep -q '"LightMeasuredPayload"' asyncapi-codegen-context.json || {
+            echo "::error::asyncapi-codegen-context.json missing LightMeasuredPayload type"
+            cat asyncapi-codegen-context.json
+            exit 1
+          }
+          echo "OK: asyncapi generate --print-context emitted JSON context"
+
+      - name: prepare AsyncAPI Go scaffold directory
+        run: mkdir -p scaffold-asyncapi-go
+
+      - name: asyncapi generate dump-scaffold for Go
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          target: go
+          out: generated-asyncapi-go-out
+          dump-scaffold: scaffold-asyncapi-go
+
+      - name: assert AsyncAPI Go template scaffold was written
+        run: |
+          test -s scaffold-asyncapi-go/roas-templates.toml || { echo "::error::scaffold-asyncapi-go/roas-templates.toml is missing"; exit 1; }
+          echo "OK: asyncapi generate --dump-scaffold wrote Go template scaffold"
+
+      - name: asyncapi generate without 'out' must fail
+        id: asyncapi-generate-noout
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          target: rust
+
+      - name: assert asyncapi generate without 'out' failed
+        run: |
+          if [[ "${{ steps.asyncapi-generate-noout.outcome }}" != "failure" ]]; then
+            echo "Expected asyncapi generate without 'out' to fail, got outcome=${{ steps.asyncapi-generate-noout.outcome }}"
+            exit 1
+          fi
+          echo "OK: asyncapi generate correctly rejected missing 'out' input"
+
+      - name: asyncapi generate without 'target' or 'config' must fail
+        id: asyncapi-generate-notarget
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          out: generated-asyncapi-notarget
+
+      - name: assert asyncapi generate without 'target' failed
+        run: |
+          if [[ "${{ steps.asyncapi-generate-notarget.outcome }}" != "failure" ]]; then
+            echo "Expected asyncapi generate without 'target' to fail, got outcome=${{ steps.asyncapi-generate-notarget.outcome }}"
+            exit 1
+          fi
+          echo "OK: asyncapi generate correctly rejected missing 'target' input"

@@ -87,6 +87,9 @@ assert_exit_code "arazzo convert missing to" 2 \
 assert_exit_code "asyncapi convert missing to" 2 \
   INPUT_SUBCOMMAND="asyncapi convert" INPUT_FILE="events.yaml"
 
+assert_exit_code "asyncapi generate missing out" 2 \
+  INPUT_SUBCOMMAND="asyncapi generate" INPUT_FILE="events.yaml" INPUT_TARGET="rust"
+
 # --- Legacy aliases and default ---
 
 assert_argv "default subcommand" \
@@ -264,6 +267,35 @@ assert_argv "asyncapi convert all flags" \
   INPUT_OUTPUT_FORMAT="yaml" \
   INPUT_STRICT="true" \
   INPUT_QUIET="true"
+
+assert_argv "asyncapi generate rust minimal" \
+  $'asyncapi\ngenerate\n--out\nsrc/events\n--target\nrust\nevents.yaml' \
+  INPUT_SUBCOMMAND="asyncapi generate" \
+  INPUT_FILE="events.yaml" \
+  INPUT_OUT="src/events" \
+  INPUT_TARGET="rust"
+
+assert_argv "asyncapi generate all flags" \
+  $'asyncapi\ngenerate\n--format\nyaml\n--out\nsrc/events\n--config\ncodegen.toml\n--target\ngo\n--label\nevents\n--ignore\nunknown-fields\n--ignore\nunused-channel-parameter\n--validate\n--allow-codegen-extensions\n--strict\n--allow-partial\n--force\n--replace-source\n--check\n--template-dir\ntemplates\n--print-context\n--dump-rendered\nrendered\n--dump-scaffold\nscaffold\nevents.yaml' \
+  INPUT_SUBCOMMAND="asyncapi generate" \
+  INPUT_FILE="events.yaml" \
+  INPUT_FORMAT="yaml" \
+  INPUT_OUT="src/events" \
+  INPUT_CONFIG="codegen.toml" \
+  INPUT_TARGET="go" \
+  INPUT_LABEL="events" \
+  INPUT_IGNORE="unknown-fields unused-channel-parameter" \
+  INPUT_VALIDATE="true" \
+  INPUT_ALLOW_CODEGEN_EXTENSIONS="true" \
+  INPUT_STRICT="true" \
+  INPUT_ALLOW_PARTIAL="true" \
+  INPUT_FORCE="true" \
+  INPUT_REPLACE_SOURCE="true" \
+  INPUT_CHECK="true" \
+  INPUT_TEMPLATE_DIR="templates" \
+  INPUT_PRINT_CONTEXT="true" \
+  INPUT_DUMP_RENDERED="rendered" \
+  INPUT_DUMP_SCAFFOLD="scaffold"
 
 # --- output-file redirection ---
 
