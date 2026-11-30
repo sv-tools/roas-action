@@ -1,0 +1,16 @@
+arazzo: "1.0.1"
+info:
+  title: Unknown Field
+  version: "1.0.0"
+  bogus: true
+sourceDescriptions:
+  - name: petStore
+    url: https://api.example.com/openapi.json
+    type: openapi
+workflows:
+  - workflowId: getPet
+    steps:
+      - stepId: findPet
+        operationId: getPetById
+        successCriteria:
+          - condition: $statusCode == 200

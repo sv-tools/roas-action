@@ -15,7 +15,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: shellcheck
-        run: shellcheck entrypoint.sh
+        run: shellcheck entrypoint.sh tests/entrypoint_test.sh
+
+      - name: entrypoint unit tests
+        run: bash tests/entrypoint_test.sh
 
       - name: hadolint
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
@@ -99,6 +102,104 @@ jobs:
           grep -q '/pong:' merged.yaml || { echo "merged.yaml missing /pong path from overlay"; cat merged.yaml; exit 1; }
           echo "OK: merge combined base and overlay paths"
 
+      - name: generate Rust types with validation
+        uses: ./
+        with:
+          subcommand: openapi generate
+          file: tests/fixtures/codegen.yaml
+          target: rust
+          out: generated-rust
+          label: pets
+          validate: 'true'
+
+      - name: assert generated Rust types and manifest exist
+        run: |
+          test -s generated-rust/pets.rs || { echo "::error::generated-rust/pets.rs is empty or missing"; exit 1; }
+          test -s generated-rust/.roas-codegen-pets-rust.json || { echo "::error::manifest is missing"; exit 1; }
+          grep -q 'pub struct Pet' generated-rust/pets.rs || {
+            echo "::error::generated-rust/pets.rs missing Pet struct"
+            cat generated-rust/pets.rs
+            exit 1
+          }
+          grep -q 'fn validate' generated-rust/pets.rs || {
+            echo "::error::generated-rust/pets.rs missing validate method"
+            cat generated-rust/pets.rs
+            exit 1
+          }
+          echo "OK: openapi generate wrote Rust types with validation and manifest"
+
+      - name: generate print-context with overlay
+        uses: ./
+        with:
+          subcommand: openapi generate
+          file: tests/fixtures/codegen.yaml
+          target: rust
+          out: generated-context-out
+          apply: tests/fixtures/overlay-doc-v1_0.yaml
+          print-context: 'true'
+          output-file: codegen-context.json
+
+      - name: assert print-context emitted JSON for Pet
+        run: |
+          test -s codegen-context.json || { echo "::error::codegen-context.json is empty or missing"; exit 1; }
+          grep -q '"Pet"' codegen-context.json || {
+            echo "::error::codegen-context.json missing Pet type"
+            cat codegen-context.json
+            exit 1
+          }
+          echo "OK: openapi generate --print-context emitted JSON context"
+
+      - name: prepare Go scaffold directory
+        run: mkdir -p scaffold-go
+
+      - name: generate dump-scaffold for Go
+        uses: ./
+        with:
+          subcommand: openapi generate
+          file: tests/fixtures/codegen.yaml
+          target: go
+          out: generated-go-out
+          dump-scaffold: scaffold-go
+
+      - name: assert Go template scaffold was written
+        run: |
+          test -s scaffold-go/roas-templates.toml || { echo "::error::scaffold-go/roas-templates.toml is missing"; exit 1; }
+          echo "OK: openapi generate --dump-scaffold wrote Go template scaffold"
+
+      - name: openapi generate without 'out' must fail
+        id: generate-noout
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: openapi generate
+          file: tests/fixtures/codegen.yaml
+          target: rust
+
+      - name: assert openapi generate without 'out' failed
+        run: |
+          if [[ "${{ steps.generate-noout.outcome }}" != "failure" ]]; then
+            echo "Expected openapi generate without 'out' to fail, got outcome=${{ steps.generate-noout.outcome }}"
+            exit 1
+          fi
+          echo "OK: openapi generate correctly rejected missing 'out' input"
+
+      - name: openapi generate without 'target' or 'config' must fail
+        id: generate-notarget
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: openapi generate
+          file: tests/fixtures/codegen.yaml
+          out: generated-notarget
+
+      - name: assert openapi generate without 'target' failed
+        run: |
+          if [[ "${{ steps.generate-notarget.outcome }}" != "failure" ]]; then
+            echo "Expected openapi generate without 'target' to fail, got outcome=${{ steps.generate-notarget.outcome }}"
+            exit 1
+          fi
+          echo "OK: openapi generate correctly rejected missing 'target' input"
+
       - name: legacy 'validate' spelling still works
         uses: ./
         with:
@@ -123,11 +224,35 @@ jobs:
           }
           echo "OK: the bare 'convert' spelling still reaches 'openapi convert'"
 
-      - name: overlay validate
+      - name: overlay validate v1.0
         uses: ./
         with:
           subcommand: overlay validate
           file: tests/fixtures/overlay-doc-v1_0.yaml
+
+      - name: overlay validate v1.2
+        uses: ./
+        with:
+          subcommand: overlay validate
+          file: tests/fixtures/overlay-doc-v1_2.yaml
+
+      - name: overlay convert v1.0 to v1.2
+        uses: ./
+        with:
+          subcommand: overlay convert
+          file: tests/fixtures/overlay-doc-v1_0.yaml
+          to: v1.2
+          output-file: converted-overlay-v1_2.yaml
+
+      - name: assert converted overlay declares version 1.2
+        run: |
+          test -s converted-overlay-v1_2.yaml || { echo "::error::converted-overlay-v1_2.yaml is empty or missing"; exit 1; }
+          grep -qE '^overlay:[[:space:]]*.?1\.2' converted-overlay-v1_2.yaml || {
+            echo "::error::converted-overlay-v1_2.yaml does not declare overlay 1.2"
+            cat converted-overlay-v1_2.yaml
+            exit 1
+          }
+          echo "OK: overlay convert produced a 1.2 document"
 
       - name: overlay apply to spec
         uses: ./
@@ -146,6 +271,42 @@ jobs:
             exit 1
           }
           echo "OK: overlay apply injected the description"
+
+      - name: overlay apply v1.2 warns on extends mismatch by default
+        uses: ./
+        with:
+          subcommand: overlay apply
+          file: tests/fixtures/valid-v3_0.yaml
+          overlay: tests/fixtures/overlay-doc-v1_2.yaml
+          output-file: overlaid-v1_2.yaml
+
+      - name: assert Overlay 1.2 applied reusable action
+        run: |
+          test -s overlaid-v1_2.yaml || { echo "::error::overlaid-v1_2.yaml is empty or missing"; exit 1; }
+          grep -q 'Added by an Overlay 1.2 document' overlaid-v1_2.yaml || {
+            echo "::error::overlaid-v1_2.yaml missing the Overlay 1.2 description"
+            cat overlaid-v1_2.yaml
+            exit 1
+          }
+          echo "OK: overlay apply applied Overlay 1.2 document"
+
+      - name: overlay apply v1.2 with 'strict' must fail on extends mismatch
+        id: overlay-strict
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: overlay apply
+          file: tests/fixtures/valid-v3_0.yaml
+          overlay: tests/fixtures/overlay-doc-v1_2.yaml
+          strict: 'true'
+
+      - name: assert strict overlay apply failed on extends mismatch
+        run: |
+          if [[ "${{ steps.overlay-strict.outcome }}" != "failure" ]]; then
+            echo "Expected overlay apply with strict to fail on extends mismatch, got outcome=${{ steps.overlay-strict.outcome }}"
+            exit 1
+          fi
+          echo "OK: overlay apply with strict rejected extends mismatch"
 
       - name: convert with apply overlay
         uses: ./
@@ -224,6 +385,88 @@ jobs:
             exit 1
           fi
           echo "OK: arazzo validate correctly rejected arazzo-invalid.yaml"
+
+      - name: arazzo validate must fail on unknown field by default
+        id: arazzo-unknown
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: arazzo validate
+          file: tests/fixtures/arazzo-unknown-field.yaml
+
+      - name: assert unknown field failed arazzo validate
+        run: |
+          if [[ "${{ steps.arazzo-unknown.outcome }}" != "failure" ]]; then
+            echo "Expected arazzo validate to fail on unknown field, got outcome=${{ steps.arazzo-unknown.outcome }}"
+            exit 1
+          fi
+          echo "OK: arazzo validate rejected unknown field"
+
+      - name: arazzo validate passes when ignoring unknown-fields
+        uses: ./
+        with:
+          subcommand: arazzo validate
+          file: tests/fixtures/arazzo-unknown-field.yaml
+          ignore: unknown-fields
+
+      - name: arazzo check valid description as JSON
+        uses: ./
+        with:
+          subcommand: arazzo check
+          file: tests/fixtures/arazzo-v1_0.yaml
+          output-format: json
+          output-file: arazzo-check.json
+
+      - name: assert arazzo check JSON reports clean description
+        run: |
+          test -s arazzo-check.json || { echo "::error::arazzo-check.json is empty or missing"; exit 1; }
+          grep -q '"complete": true' arazzo-check.json || {
+            echo "::error::arazzo-check.json did not report complete=true"
+            cat arazzo-check.json
+            exit 1
+          }
+          echo "OK: arazzo check emitted clean JSON report"
+
+      - name: arazzo check must fail on invalid description while emitting findings
+        id: arazzo-check-invalid
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: arazzo check
+          file: tests/fixtures/arazzo-invalid.yaml
+          output-format: json
+          output-file: arazzo-check-invalid.json
+
+      - name: assert invalid arazzo check failed and wrote findings
+        run: |
+          if [[ "${{ steps.arazzo-check-invalid.outcome }}" != "failure" ]]; then
+            echo "Expected arazzo check to fail on arazzo-invalid.yaml, got outcome=${{ steps.arazzo-check-invalid.outcome }}"
+            exit 1
+          fi
+          grep -q '"severity": "error"' arazzo-check-invalid.json || {
+            echo "::error::arazzo-check-invalid.json missing error diagnostic"
+            cat arazzo-check-invalid.json
+            exit 1
+          }
+          echo "OK: arazzo check rejected invalid description and wrote findings"
+
+      - name: arazzo check ignores unknown-fields when asked
+        uses: ./
+        with:
+          subcommand: arazzo check
+          file: tests/fixtures/arazzo-unknown-field.yaml
+          ignore: unknown-fields
+          output-format: json
+          output-file: arazzo-check-ignored.json
+
+      - name: assert arazzo check ignored unknown-fields
+        run: |
+          grep -q '"diagnostics": \[\]' arazzo-check-ignored.json || {
+            echo "::error::expected empty diagnostics when ignoring unknown-fields"
+            cat arazzo-check-ignored.json
+            exit 1
+          }
+          echo "OK: arazzo check suppressed unknown-fields finding"
 
       - name: arazzo convert v1.0 to v1.1
         uses: ./
@@ -323,6 +566,25 @@ jobs:
           fi
           echo "OK: arazzo run correctly refused to run with no source description"
 
+      - name: arazzo run rejects invalid parallel value
+        id: arazzo-run-bad-parallel
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: arazzo run
+          file: tests/fixtures/arazzo-run.arazzo.yaml
+          workflow: echoOnce
+          load: file
+          parallel: '0'
+
+      - name: assert arazzo run rejected parallel=0
+        run: |
+          if [[ "${{ steps.arazzo-run-bad-parallel.outcome }}" != "failure" ]]; then
+            echo "Expected arazzo run to fail on parallel=0, got outcome=${{ steps.arazzo-run-bad-parallel.outcome }}"
+            exit 1
+          fi
+          echo "OK: arazzo run rejected parallel=0"
+
       - name: asyncapi validate
         uses: ./
         with:
@@ -351,6 +613,29 @@ jobs:
           subcommand: asyncapi validate
           file: tests/fixtures/asyncapi-unused-parameter.yaml
           check: unused-channel-parameter
+
+      - name: asyncapi validate must fail on unknown field by default
+        id: asyncapi-unknown
+        continue-on-error: true
+        uses: ./
+        with:
+          subcommand: asyncapi validate
+          file: tests/fixtures/asyncapi-unknown-field.yaml
+
+      - name: assert unknown field failed asyncapi validate
+        run: |
+          if [[ "${{ steps.asyncapi-unknown.outcome }}" != "failure" ]]; then
+            echo "Expected asyncapi validate to fail on unknown field, got outcome=${{ steps.asyncapi-unknown.outcome }}"
+            exit 1
+          fi
+          echo "OK: asyncapi validate rejected unknown field"
+
+      - name: asyncapi validate passes with check=unknown-fields
+        uses: ./
+        with:
+          subcommand: asyncapi validate
+          file: tests/fixtures/asyncapi-unknown-field.yaml
+          check: unknown-fields
 
       - name: asyncapi convert v2.6 to v3.0
         uses: ./

@@ -1,0 +1,14 @@
+overlay: 1.2.0
+info:
+  title: Reusable description overlay
+  version: 1.0.0
+extends: ./other-spec.yaml
+actions:
+  - $ref: '#/components/actions/describe'
+    target: $.info
+components:
+  actions:
+    describe:
+      fields:
+        update:
+          description: Added by an Overlay 1.2 document.
