@@ -14,7 +14,7 @@ case "$sub" in
 esac
 
 case "$sub" in
-  "openapi validate"|"openapi convert"|"openapi generate"|"overlay validate"|"overlay convert"|"overlay apply"|"arazzo validate"|"arazzo check"|"arazzo convert"|"arazzo run"|"arazzo list"|"asyncapi validate"|"asyncapi convert") ;;
+  "openapi validate"|"openapi convert"|"openapi generate"|"overlay validate"|"overlay convert"|"overlay apply"|"arazzo validate"|"arazzo check"|"arazzo convert"|"arazzo run"|"arazzo list"|"asyncapi validate"|"asyncapi convert"|"asyncapi generate") ;;
   *) echo "roas-action: unknown subcommand: $sub" >&2; exit 2 ;;
 esac
 
@@ -193,6 +193,29 @@ case "$sub" in
     # unaffected by either flag.
     [[ "${INPUT_STRICT:-false}" == "true" ]] && args+=(--strict)
     [[ "${INPUT_QUIET:-false}" == "true" ]] && args+=(--quiet)
+    ;;
+
+  "asyncapi generate")
+    if [[ -z "${INPUT_OUT:-}" ]]; then
+      echo "roas-action: 'out' is required when subcommand='asyncapi generate'" >&2
+      exit 2
+    fi
+    args+=(--out "$INPUT_OUT")
+    [[ -n "${INPUT_CONFIG:-}" ]] && args+=(--config "$INPUT_CONFIG")
+    [[ -n "${INPUT_TARGET:-}" ]] && args+=(--target "$INPUT_TARGET")
+    [[ -n "${INPUT_LABEL:-}" ]] && args+=(--label "$INPUT_LABEL")
+    for v in ${INPUT_IGNORE:-}; do args+=(--ignore "$v"); done
+    [[ "${INPUT_VALIDATE:-false}" == "true" ]] && args+=(--validate)
+    [[ "${INPUT_ALLOW_CODEGEN_EXTENSIONS:-false}" == "true" ]] && args+=(--allow-codegen-extensions)
+    [[ "${INPUT_STRICT:-false}" == "true" ]] && args+=(--strict)
+    [[ "${INPUT_ALLOW_PARTIAL:-false}" == "true" ]] && args+=(--allow-partial)
+    [[ "${INPUT_FORCE:-false}" == "true" ]] && args+=(--force)
+    [[ "${INPUT_REPLACE_SOURCE:-false}" == "true" ]] && args+=(--replace-source)
+    [[ "${INPUT_CHECK:-false}" == "true" ]] && args+=(--check)
+    [[ -n "${INPUT_TEMPLATE_DIR:-}" ]] && args+=(--template-dir "$INPUT_TEMPLATE_DIR")
+    [[ "${INPUT_PRINT_CONTEXT:-false}" == "true" ]] && args+=(--print-context)
+    [[ -n "${INPUT_DUMP_RENDERED:-}" ]] && args+=(--dump-rendered "$INPUT_DUMP_RENDERED")
+    [[ -n "${INPUT_DUMP_SCAFFOLD:-}" ]] && args+=(--dump-scaffold "$INPUT_DUMP_SCAFFOLD")
     ;;
 esac
 

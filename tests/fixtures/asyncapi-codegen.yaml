@@ -1,0 +1,40 @@
+asyncapi: "3.0.0"
+info:
+  title: Streetlights
+  version: "1.0.0"
+channels:
+  lightMeasured:
+    address: light/measured
+    messages:
+      lightMeasured:
+        $ref: '#/components/messages/LightMeasured'
+operations:
+  receiveLightMeasurement:
+    action: receive
+    channel:
+      $ref: '#/channels/lightMeasured'
+    messages:
+      - $ref: '#/channels/lightMeasured/messages/lightMeasured'
+components:
+  messages:
+    LightMeasured:
+      name: LightMeasured
+      headers:
+        type: object
+        required: [sensorId]
+        properties:
+          sensorId:
+            type: string
+            minLength: 1
+      payload:
+        $ref: '#/components/schemas/LightMeasuredPayload'
+  schemas:
+    LightMeasuredPayload:
+      type: object
+      required: [lumens]
+      properties:
+        lumens:
+          type: integer
+          minimum: 0
+        sentAt:
+          type: string

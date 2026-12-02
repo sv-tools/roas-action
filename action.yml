@@ -5,10 +5,10 @@ branding:
   color: 'purple'
 inputs:
   subcommand:
-    description: 'roas subcommand: openapi validate, openapi convert, openapi generate, overlay validate, overlay convert, overlay apply, arazzo validate, arazzo check, arazzo convert, arazzo run, arazzo list, asyncapi validate, or asyncapi convert. The bare validate and convert are still accepted as aliases of the openapi ones.'
+    description: 'roas subcommand: openapi validate, openapi convert, openapi generate, overlay validate, overlay convert, overlay apply, arazzo validate, arazzo check, arazzo convert, arazzo run, arazzo list, asyncapi validate, asyncapi convert, or asyncapi generate. The bare validate and convert are still accepted as aliases of the openapi ones.'
     default: 'openapi validate'
   file:
-    description: 'Positional input: the OpenAPI spec (openapi validate, openapi convert, openapi generate, overlay apply), the Overlay document (overlay validate, overlay convert), the Arazzo description (arazzo validate, arazzo check, arazzo convert, arazzo run, arazzo list), or the AsyncAPI document (asyncapi validate, asyncapi convert), as JSON or YAML'
+    description: 'Positional input: the OpenAPI spec (openapi validate, openapi convert, openapi generate, overlay apply), the Overlay document (overlay validate, overlay convert), the Arazzo description (arazzo validate, arazzo check, arazzo convert, arazzo run, arazzo list), or the AsyncAPI document (asyncapi validate, asyncapi convert, asyncapi generate), as JSON or YAML'
     required: true
   from:
     description: 'Force input spec version (e.g. v2, v3.0, v3.1, v3.2). openapi validate/convert only.'
@@ -28,45 +28,45 @@ inputs:
     description: 'Lift inline components into the root bag and replace call sites with $refs (openapi convert only).'
     default: 'false'
   out:
-    description: 'Output directory for generated files, created if missing (openapi generate only). Required when subcommand=openapi generate.'
+    description: 'Output directory for generated files, created if missing (openapi generate and asyncapi generate only). Required when subcommand is openapi generate or asyncapi generate.'
   config:
-    description: 'Path to a TOML codegen configuration file (openapi generate only). Relative paths inside it resolve against the file directory; action inputs override its values.'
+    description: 'Path to a TOML codegen configuration file (openapi generate and asyncapi generate only). Relative paths inside it resolve against the file directory; action inputs override its values.'
   target:
-    description: 'Target language to generate: rust or go (openapi generate only). Required here or in config.'
+    description: 'Target language to generate: rust or go (openapi generate and asyncapi generate only). Required here or in config.'
   label:
-    description: 'Label naming this generation target in the output directory manifest and default generated file name (openapi generate only). Defaults to the input file stem.'
+    description: 'Label naming this generation target in the output directory manifest and default generated file name (openapi generate and asyncapi generate only). Defaults to the input file stem.'
   validate:
-    description: 'Generate a validate() method on every type checking constraints its type cannot express (openapi generate only). Overrides validation in config.'
+    description: 'Generate a validate() method on every type checking constraints its type cannot express (openapi generate and asyncapi generate only). Overrides validation in config.'
     default: 'false'
   allow-codegen-extensions:
-    description: 'Apply code-bearing extensions from the description such as x-rust-attrs (openapi generate only).'
+    description: 'Apply code-bearing extensions from the description such as x-rust-attrs (openapi generate and asyncapi generate only).'
     default: 'false'
   allow-partial:
-    description: 'Write the files that could be generated even when some types could not (openapi generate only).'
+    description: 'Write the files that could be generated even when some types could not (openapi generate and asyncapi generate only).'
     default: 'false'
   force:
-    description: 'Overwrite existing files not owned by any generation manifest (openapi generate only).'
+    description: 'Overwrite existing files not owned by any generation manifest (openapi generate and asyncapi generate only).'
     default: 'false'
   replace-source:
-    description: 'Let this description take a label recorded for a different source after moving/renaming the spec or output directory (openapi generate only).'
+    description: 'Let this description take a label recorded for a different source after moving/renaming the spec or output directory (openapi generate and asyncapi generate only).'
     default: 'false'
   template-dir:
-    description: 'Path to a directory of template overrides holding a roas-templates.toml declaring template_api = 1 (openapi generate only). Overrides template_dir in config.'
+    description: 'Path to a directory of template overrides holding a roas-templates.toml declaring template_api = 1 (openapi generate and asyncapi generate only). Overrides template_dir in config.'
   print-context:
-    description: 'Print the JSON context the templates receive to stdout and write nothing (openapi generate only).'
+    description: 'Print the JSON context the templates receive to stdout and write nothing (openapi generate and asyncapi generate only).'
     default: 'false'
   dump-rendered:
-    description: 'Existing directory apart from out into which raw rendered templates are also written before syntax check and formatting (openapi generate only).'
+    description: 'Existing directory apart from out into which raw rendered templates are also written before syntax check and formatting (openapi generate and asyncapi generate only).'
   dump-scaffold:
-    description: 'Existing directory apart from out into which a starter template override directory is written instead of generating code (openapi generate only).'
+    description: 'Existing directory apart from out into which a starter template override directory is written instead of generating code (openapi generate and asyncapi generate only).'
   load:
     description: 'Whitespace-separated loaders to enable: file, http. On openapi validate/convert these load $refs; on arazzo run they fetch the source descriptions the run needs.'
   ignore:
-    description: 'Whitespace-separated checks to skip. openapi validate / openapi generate: OpenAPI validation checks. overlay validate / arazzo validate / arazzo check / arazzo run: empty-info-title, empty-info-version, unknown-fields. Not used by asyncapi validate, which takes check instead.'
+    description: 'Whitespace-separated checks to skip. openapi validate / openapi generate: OpenAPI validation checks. overlay validate / arazzo validate / arazzo check / arazzo run: empty-info-title, empty-info-version, unknown-fields. asyncapi generate: empty-info-title, empty-info-version, unused-channel-parameter, unknown-fields. Not used by asyncapi validate, which takes check instead.'
   check:
-    description: 'For asyncapi validate: whitespace-separated validation checks to adjust (empty-info-title, empty-info-version, unused-channel-parameter, unknown-fields relax a check; external-reference adds one). For openapi generate: set to true to write nothing and fail if the output directory differs from what would be generated.'
+    description: 'For asyncapi validate: whitespace-separated validation checks to adjust (empty-info-title, empty-info-version, unused-channel-parameter, unknown-fields relax a check; external-reference adds one). For openapi generate and asyncapi generate: set to true to write nothing and fail if the output directory differs from what would be generated.'
   strict:
-    description: 'For asyncapi convert: fail when conversion is lossy. For overlay apply: fail instead of warning when an Overlay 1.2 extends does not identify the spec. For openapi generate: treat every warning as an error.'
+    description: 'For asyncapi convert: fail when conversion is lossy. For overlay apply: fail instead of warning when an Overlay 1.2 extends does not identify the spec. For openapi generate and asyncapi generate: treat every warning as an error.'
     default: 'false'
   quiet:
     description: 'Do not print the report on stderr (asyncapi convert and arazzo run only).'

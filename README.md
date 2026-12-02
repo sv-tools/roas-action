@@ -6,8 +6,8 @@ OpenAPI 3.0.x / 3.1.x / 3.2.x), to validate, convert, or apply
 [OpenAPI Overlay](https://spec.openapis.org/overlay/latest.html) documents
 (Overlay 1.0 / 1.1 / 1.2), to validate, check, convert, list, or *run*
 [OpenAPI Arazzo](https://spec.openapis.org/arazzo/latest.html) workflow
-descriptions (Arazzo 1.0 / 1.1), and to validate or convert
-[AsyncAPI](https://www.asyncapi.com/docs/reference) documents
+descriptions (Arazzo 1.0 / 1.1), and to validate, convert, or generate Rust/Go
+types from [AsyncAPI](https://www.asyncapi.com/docs/reference) documents
 (AsyncAPI 2.6 / 3.0 / 3.1).
 
 The action is Docker-based and wraps the official
@@ -21,8 +21,8 @@ From 1.0 the action's surface follows semver: the input names, the values
 incompatibly without a major bump. A new input, a new `subcommand` value, or a
 new value an existing input accepts is a minor release. The action exits `2`
 when its own inputs are wrong — an unknown `subcommand`, a missing `file`, a
-`convert` without `to`, an `openapi generate` without `out` — and otherwise
-passes `roas`'s exit code through unchanged.
+`convert` without `to`, an `openapi generate` or `asyncapi generate` without
+`out` — and otherwise passes `roas`'s exit code through unchanged.
 
 Not covered: the version of `roas` the image wraps, which is bumped by
 automation in any release, patch ones included, so the wording of the
@@ -313,9 +313,9 @@ run concurrently.
 
 ### AsyncAPI documents
 
-AsyncAPI describes event-driven APIs. Like Arazzo, the group is just
-`validate` and `convert`; the version is detected from the top-level
-`asyncapi` field (`2.6.x`, `3.0.x`, `3.1.x`).
+AsyncAPI describes event-driven APIs. The group supports `validate`, `convert`,
+and `generate`; the version is detected from the top-level `asyncapi` field
+(`2.6.x`, `3.0.x`, `3.1.x`).
 
 Validate an AsyncAPI document:
 
@@ -366,18 +366,43 @@ turns any note into a failure with nothing written to stdout:
 
 3.0 → 3.1 and same-version conversions are lossless and report nothing.
 
+Generate Rust types (with `validate()` methods) from an AsyncAPI 2.6, 3.0, or
+3.1 description (collecting `components.schemas` as well as inline message
+`payload` and `headers` schemas):
+
+```yaml
+- uses: sv-tools/roas-action@v1
+  with:
+    subcommand: asyncapi generate
+    file: events/streetlights.asyncapi.yaml
+    target: rust
+    out: src/events
+    label: streetlights
+    validate: 'true'
+```
+
+`asyncapi generate` shares the same codegen inputs as `openapi generate`
+(`config`, `target`, `label`, `validate`, `allow-codegen-extensions`, `strict`,
+`allow-partial`, `force`, `replace-source`, `check`, `template-dir`,
+`print-context`, `dump-rendered`, `dump-scaffold`) except `apply` /
+`apply-options` (Overlays are OpenAPI-only). Unlike `asyncapi validate`, it
+accepts `ignore` for relaxable validation checks (`empty-info-title`,
+`empty-info-version`, `unused-channel-parameter`, `unknown-fields`). The same
+container-image note for `rustfmt` / `gofmt` under
+[Generate code](#generate-code) applies here.
+
 ## Inputs
 
 "Applies to" abbreviations: **V** = `openapi validate`, **C** = `openapi convert`,
 **G** = `openapi generate`, **OV** = `overlay validate`, **OC** = `overlay convert`,
 **OA** = `overlay apply`, **AV** = `arazzo validate`, **AK** = `arazzo check`,
 **AC** = `arazzo convert`, **AR** = `arazzo run`, **AL** = `arazzo list`,
-**SV** = `asyncapi validate`, **SC** = `asyncapi convert`.
+**SV** = `asyncapi validate`, **SC** = `asyncapi convert`, **SG** = `asyncapi generate`.
 
 | Name                             | Required | Default            | Applies to                | Description                                                                                                                                                     |
 |----------------------------------|----------|--------------------|---------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `subcommand`                     | no       | `openapi validate` | —                         | `openapi validate`, `openapi convert`, `openapi generate`, `overlay validate`, `overlay convert`, `overlay apply`, `arazzo validate`, `arazzo check`, `arazzo convert`, `arazzo run`, `arazzo list`, `asyncapi validate`, or `asyncapi convert`. The bare `validate` and `convert` still work — see [subcommand names](#subcommand-names). |
-| `file`                           | yes      | —                  | all                       | Positional input: the spec (V, C, G, OA), the Overlay document (OV, OC), the Arazzo description (AV, AK, AC, AR, AL), or the AsyncAPI document (SV, SC), relative to the repo root. |
+| `subcommand`                     | no       | `openapi validate` | —                         | `openapi validate`, `openapi convert`, `openapi generate`, `overlay validate`, `overlay convert`, `overlay apply`, `arazzo validate`, `arazzo check`, `arazzo convert`, `arazzo run`, `arazzo list`, `asyncapi validate`, `asyncapi convert`, or `asyncapi generate`. The bare `validate` and `convert` still work — see [subcommand names](#subcommand-names). |
+| `file`                           | yes      | —                  | all                       | Positional input: the spec (V, C, G, OA), the Overlay document (OV, OC), the Arazzo description (AV, AK, AC, AR, AL), or the AsyncAPI document (SV, SC, SG), relative to the repo root. |
 | `from`                           | no       | —                  | V, C                      | Force the input spec version. One of `v2`, `v3.0`, `v3.1`, `v3.2`.                                                                                              |
 | `to`                             | yes\*    | —                  | C, OC, AC, SC             | Target version. For C: `v3.0`/`v3.1`/`v3.2` etc. For OC: `v1.0`/`v1.1`/`v1.2`. For AC: `v1.0`/`v1.1`. For SC: `v2.6`/`v3.0`/`v3.1`. Required for all four.      |
 | `merge`                          | no       | —                  | C                         | Newline-separated list of specs to merge on top of the base after version conversion.                                                                           |
@@ -386,19 +411,19 @@ turns any note into a failure with nothing written to stdout:
 | `overlay`                        | yes\*    | —                  | OA                        | Newline-separated Overlay documents to apply to the spec. Required when `subcommand: overlay apply`.                                                            |
 | `apply-options`                  | no       | —                  | C, G, OA                  | Whitespace-separated overlay apply options. See [overlay apply options](#overlay-apply-options).                                                                |
 | `collapse`                       | no       | `false`            | C                         | Lift inline components into the root bag and replace call sites with `$ref`s.                                                                                   |
-| `out`                            | yes\*    | —                  | G                         | Output directory for generated files, created if missing. Required when `subcommand: openapi generate`.                                                         |
-| `config`                         | no       | —                  | G                         | Path to a TOML codegen configuration file. Relative paths inside it resolve against its directory; action inputs override its values.                           |
-| `target`                         | yes\*    | —                  | G                         | Target language to generate: `rust` or `go`. Required here or in `config`.                                                                                      |
-| `label`                          | no       | file stem          | G                         | Names this generation target in the output directory manifest and default generated file name.                                                                  |
-| `validate`                       | no       | `false`            | G                         | Generate a `validate()` method on every type checking constraints its type cannot express. Overrides `validation` in `config`.                                  |
-| `allow-codegen-extensions`       | no       | `false`            | G                         | Apply code-bearing extensions from the description (`x-rust-attrs`).                                                                                            |
-| `allow-partial`                  | no       | `false`            | G                         | Write the files that could be generated even when some types could not.                                                                                         |
-| `force`                          | no       | `false`            | G                         | Overwrite existing files not owned by any generation manifest.                                                                                                  |
-| `replace-source`                 | no       | `false`            | G                         | Let this description take a label recorded for a different source after moving/renaming the spec or output directory.                                           |
-| `template-dir`                   | no       | —                  | G                         | Directory of template overrides holding `roas-templates.toml` (`template_api = 1`). Overrides `template_dir` in `config`.                                       |
-| `print-context`                  | no       | `false`            | G                         | Print the JSON context the templates receive to stdout and write nothing.                                                                                       |
-| `dump-rendered`                  | no       | —                  | G                         | Existing directory apart from `out` into which raw rendered templates are also written before syntax check and formatting.                                      |
-| `dump-scaffold`                  | no       | —                  | G                         | Existing directory apart from `out` into which a starter template override directory is written instead of generating code.                                     |
+| `out`                            | yes\*    | —                  | G, SG                     | Output directory for generated files, created if missing. Required when `subcommand` is `openapi generate` or `asyncapi generate`.                              |
+| `config`                         | no       | —                  | G, SG                     | Path to a TOML codegen configuration file. Relative paths inside it resolve against its directory; action inputs override its values.                           |
+| `target`                         | yes\*    | —                  | G, SG                     | Target language to generate: `rust` or `go`. Required here or in `config`.                                                                                      |
+| `label`                          | no       | file stem          | G, SG                     | Names this generation target in the output directory manifest and default generated file name.                                                                  |
+| `validate`                       | no       | `false`            | G, SG                     | Generate a `validate()` method on every type checking constraints its type cannot express. Overrides `validation` in `config`.                                  |
+| `allow-codegen-extensions`       | no       | `false`            | G, SG                     | Apply code-bearing extensions from the description (`x-rust-attrs`).                                                                                            |
+| `allow-partial`                  | no       | `false`            | G, SG                     | Write the files that could be generated even when some types could not.                                                                                         |
+| `force`                          | no       | `false`            | G, SG                     | Overwrite existing files not owned by any generation manifest.                                                                                                  |
+| `replace-source`                 | no       | `false`            | G, SG                     | Let this description take a label recorded for a different source after moving/renaming the spec or output directory.                                           |
+| `template-dir`                   | no       | —                  | G, SG                     | Directory of template overrides holding `roas-templates.toml` (`template_api = 1`). Overrides `template_dir` in `config`.                                       |
+| `print-context`                  | no       | `false`            | G, SG                     | Print the JSON context the templates receive to stdout and write nothing.                                                                                       |
+| `dump-rendered`                  | no       | —                  | G, SG                     | Existing directory apart from `out` into which raw rendered templates are also written before syntax check and formatting.                                      |
+| `dump-scaffold`                  | no       | —                  | G, SG                     | Existing directory apart from `out` into which a starter template override directory is written instead of generating code.                                     |
 | `workflow`                       | yes\*    | —                  | AR                        | The workflow to run. Required when the description offers more than one; `arazzo list` says what it offers.                                                     |
 | `input`                          | no       | —                  | AR                        | Newline-separated workflow inputs as `NAME=VALUE`. Each value is read as JSON where it is JSON, as a string otherwise.                                          |
 | `inputs`                         | no       | —                  | AR                        | Path to a JSON or YAML object of workflow inputs. Anything `input` names as well wins over it.                                                                  |
@@ -417,13 +442,13 @@ turns any note into a failure with nothing written to stdout:
 | `parallel`                       | no       | —                  | AR                        | Maximum number of eligible HTTP requests in flight at once (positive integer).                                                                                  |
 | `format`                         | no       | auto               | all                       | Force input format: `json` or `yaml`. By default inferred from the file extension.                                                                              |
 | `load`                           | no       | —                  | V, C\*\*, AR              | Whitespace-separated loaders: `file`, `http`. On V/C they load `$ref`s (on `openapi convert` requires `collapse: true`); on AR they fetch source descriptions.  |
-| `ignore`                         | no       | —                  | V, G, OV, AV, AK, AR      | Whitespace-separated checks to skip. See [validation checks](#validation-checks).                                                                               |
-| `check`                          | no       | —                  | SV, G                     | On SV: whitespace-separated checks to adjust (see [AsyncAPI checks](#asyncapi-checks)). On G: set to `true` to check without writing and fail if out of date.   |
+| `ignore`                         | no       | —                  | V, G, OV, AV, AK, AR, SG  | Whitespace-separated checks to skip. See [validation checks](#validation-checks).                                                                               |
+| `check`                          | no       | —                  | SV, G, SG                 | On SV: whitespace-separated checks to adjust (see [AsyncAPI checks](#asyncapi-checks)). On G/SG: set to `true` to check without writing and fail if out of date. |
 | `print`                          | no       | `false`            | V, OV, AV, SV             | If `true`, echo the parsed spec/overlay/description/document on stdout (diagnostics stay on stderr).                                                            |
-| `strict`                         | no       | `false`            | SC, OA, G                 | On SC: fail on lossy conversion. On OA: fail on Overlay 1.2 `extends` mismatch. On G: treat every warning as an error.                                          |
+| `strict`                         | no       | `false`            | SC, OA, G, SG             | On SC: fail on lossy conversion. On OA: fail on Overlay 1.2 `extends` mismatch. On G/SG: treat every warning as an error.                                       |
 | `quiet`                          | no       | `false`            | SC, AR                    | If `true`, do not print the report on stderr.                                                                                                                   |
 | `output-format`                  | no       | match in\*         | C, OC, OA, AK, AC, AR, SC | Force output format: `json` or `yaml` (for AK: `text`, `json`, or `yaml`, defaulting to `text`).                                                                |
-| `output-file`                    | no       | stdout             | all                       | Write command output to this path. If unset, output streams to the action log. On AR this is workflow outputs; on G with `print-context` it is the JSON context. |
+| `output-file`                    | no       | stdout             | all                       | Write command output to this path. If unset, output streams to the action log. On AR this is workflow outputs; on G/SG with `print-context` it is the JSON context. |
 
 ### Validation checks
 
@@ -445,8 +470,12 @@ For `overlay validate`, `arazzo validate`, `arazzo check`, and `arazzo run`,
 `unknown-fields`. (`arazzo run` validates the description before it makes any
 request.)
 
+For `asyncapi generate`, `ignore` accepts `empty-info-title`,
+`empty-info-version`, `unused-channel-parameter`, and `unknown-fields`.
+
 Run `roas openapi validate --help` (or `roas overlay validate --help` /
-`roas arazzo validate --help`) for the description of each check.
+`roas arazzo validate --help` / `roas asyncapi generate --help`) for the
+description of each check.
 
 ### AsyncAPI checks
 
