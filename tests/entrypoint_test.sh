@@ -276,7 +276,7 @@ assert_argv "asyncapi generate rust minimal" \
   INPUT_TARGET="rust"
 
 assert_argv "asyncapi generate all flags" \
-  $'asyncapi\ngenerate\n--format\nyaml\n--out\nsrc/events\n--config\ncodegen.toml\n--target\ngo\n--label\nevents\n--ignore\nunknown-fields\n--ignore\nunused-channel-parameter\n--validate\n--allow-codegen-extensions\n--strict\n--allow-partial\n--force\n--replace-source\n--check\n--template-dir\ntemplates\n--print-context\n--dump-rendered\nrendered\n--dump-scaffold\nscaffold\nevents.yaml' \
+  $'asyncapi\ngenerate\n--format\nyaml\n--out\nsrc/events\n--config\ncodegen.toml\n--target\ngo\n--label\nevents\n--ignore\nunknown-fields\n--ignore\nunused-channel-parameter\n--validate\n--envelopes\n--allow-codegen-extensions\n--strict\n--allow-partial\n--force\n--replace-source\n--check\n--template-dir\ntemplates\n--print-context\n--dump-rendered\nrendered\n--dump-scaffold\nscaffold\nevents.yaml' \
   INPUT_SUBCOMMAND="asyncapi generate" \
   INPUT_FILE="events.yaml" \
   INPUT_FORMAT="yaml" \
@@ -286,6 +286,7 @@ assert_argv "asyncapi generate all flags" \
   INPUT_LABEL="events" \
   INPUT_IGNORE="unknown-fields unused-channel-parameter" \
   INPUT_VALIDATE="true" \
+  INPUT_ENVELOPES="true" \
   INPUT_ALLOW_CODEGEN_EXTENSIONS="true" \
   INPUT_STRICT="true" \
   INPUT_ALLOW_PARTIAL="true" \

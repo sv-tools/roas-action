@@ -723,7 +723,48 @@ jobs:
             cat generated-asyncapi-rust/events.rs
             exit 1
           }
+          if grep -q 'pub struct LightMeasuredMessage' generated-asyncapi-rust/events.rs; then
+            echo "::error::generated-asyncapi-rust/events.rs unexpectedly emitted LightMeasuredMessage without envelopes=true"
+            cat generated-asyncapi-rust/events.rs
+            exit 1
+          fi
           echo "OK: asyncapi generate wrote Rust types with validation and manifest"
+
+      - name: asyncapi generate Rust types with envelopes and validation
+        uses: ./
+        with:
+          subcommand: asyncapi generate
+          file: tests/fixtures/asyncapi-codegen.yaml
+          target: rust
+          out: generated-asyncapi-envelopes-rust
+          label: events
+          validate: 'true'
+          envelopes: 'true'
+
+      - name: assert generated AsyncAPI Rust envelopes exist
+        run: |
+          test -s generated-asyncapi-envelopes-rust/events.rs || { echo "::error::generated-asyncapi-envelopes-rust/events.rs is empty or missing"; exit 1; }
+          grep -q 'pub struct LightMeasuredMessage' generated-asyncapi-envelopes-rust/events.rs || {
+            echo "::error::generated-asyncapi-envelopes-rust/events.rs missing LightMeasuredMessage envelope"
+            cat generated-asyncapi-envelopes-rust/events.rs
+            exit 1
+          }
+          grep -q 'pub enum LightMeasuredChannelMessage' generated-asyncapi-envelopes-rust/events.rs || {
+            echo "::error::generated-asyncapi-envelopes-rust/events.rs missing LightMeasuredChannelMessage enum"
+            cat generated-asyncapi-envelopes-rust/events.rs
+            exit 1
+          }
+          grep -q 'pub const ADDRESS: &' generated-asyncapi-envelopes-rust/events.rs || {
+            echo "::error::generated-asyncapi-envelopes-rust/events.rs missing channel ADDRESS constant"
+            cat generated-asyncapi-envelopes-rust/events.rs
+            exit 1
+          }
+          grep -q '"light/measured"' generated-asyncapi-envelopes-rust/events.rs || {
+            echo "::error::generated-asyncapi-envelopes-rust/events.rs missing light/measured address literal"
+            cat generated-asyncapi-envelopes-rust/events.rs
+            exit 1
+          }
+          echo "OK: asyncapi generate --envelopes wrote message and channel envelopes"
 
       - name: asyncapi generate print-context
         uses: ./
