@@ -1,4 +1,4 @@
-FROM ghcr.io/sv-tools/roas:1.4.0 AS src
+FROM ghcr.io/sv-tools/roas:1.5.1 AS src
 
 FROM debian:trixie-slim
 # Don't pin ca-certificates: we want the latest CA bundle for TLS roots,
