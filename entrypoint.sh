@@ -206,6 +206,7 @@ case "$sub" in
     [[ -n "${INPUT_LABEL:-}" ]] && args+=(--label "$INPUT_LABEL")
     for v in ${INPUT_IGNORE:-}; do args+=(--ignore "$v"); done
     [[ "${INPUT_VALIDATE:-false}" == "true" ]] && args+=(--validate)
+    [[ "${INPUT_ENVELOPES:-false}" == "true" ]] && args+=(--envelopes)
     [[ "${INPUT_ALLOW_CODEGEN_EXTENSIONS:-false}" == "true" ]] && args+=(--allow-codegen-extensions)
     [[ "${INPUT_STRICT:-false}" == "true" ]] && args+=(--strict)
     [[ "${INPUT_ALLOW_PARTIAL:-false}" == "true" ]] && args+=(--allow-partial)

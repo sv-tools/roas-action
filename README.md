@@ -366,9 +366,9 @@ turns any note into a failure with nothing written to stdout:
 
 3.0 → 3.1 and same-version conversions are lossless and report nothing.
 
-Generate Rust types (with `validate()` methods) from an AsyncAPI 2.6, 3.0, or
-3.1 description (collecting `components.schemas` as well as inline message
-`payload` and `headers` schemas):
+Generate Rust types (with `validate()` methods and optional message/channel
+envelopes) from an AsyncAPI 2.6, 3.0, or 3.1 description (collecting
+`components.schemas` as well as inline message `payload` and `headers` schemas):
 
 ```yaml
 - uses: sv-tools/roas-action@v1
@@ -379,13 +379,17 @@ Generate Rust types (with `validate()` methods) from an AsyncAPI 2.6, 3.0, or
     out: src/events
     label: streetlights
     validate: 'true'
+    envelopes: 'true'
 ```
 
 `asyncapi generate` shares the same codegen inputs as `openapi generate`
 (`config`, `target`, `label`, `validate`, `allow-codegen-extensions`, `strict`,
 `allow-partial`, `force`, `replace-source`, `check`, `template-dir`,
 `print-context`, `dump-rendered`, `dump-scaffold`) except `apply` /
-`apply-options` (Overlays are OpenAPI-only). Unlike `asyncapi validate`, it
+`apply-options` (Overlays are OpenAPI-only), and adds `envelopes` to opt into
+pure in-memory message envelopes, channel message enums, and channel
+address/parameter helpers (overriding `[asyncapi] envelopes` in `config`).
+Unlike `asyncapi validate`, it
 accepts `ignore` for relaxable validation checks (`empty-info-title`,
 `empty-info-version`, `unused-channel-parameter`, `unknown-fields`). The same
 container-image note for `rustfmt` / `gofmt` under
@@ -416,6 +420,7 @@ container-image note for `rustfmt` / `gofmt` under
 | `target`                         | yes\*    | —                  | G, SG                     | Target language to generate: `rust` or `go`. Required here or in `config`.                                                                                      |
 | `label`                          | no       | file stem          | G, SG                     | Names this generation target in the output directory manifest and default generated file name.                                                                  |
 | `validate`                       | no       | `false`            | G, SG                     | Generate a `validate()` method on every type checking constraints its type cannot express. Overrides `validation` in `config`.                                  |
+| `envelopes`                      | no       | `false`            | SG                        | Emit pure in-memory message envelopes, channel message enums, and channel address/parameter helpers alongside schema types. Overrides `asyncapi.envelopes` in `config`. |
 | `allow-codegen-extensions`       | no       | `false`            | G, SG                     | Apply code-bearing extensions from the description (`x-rust-attrs`).                                                                                            |
 | `allow-partial`                  | no       | `false`            | G, SG                     | Write the files that could be generated even when some types could not.                                                                                         |
 | `force`                          | no       | `false`            | G, SG                     | Overwrite existing files not owned by any generation manifest.                                                                                                  |

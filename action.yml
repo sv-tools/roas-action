@@ -38,6 +38,9 @@ inputs:
   validate:
     description: 'Generate a validate() method on every type checking constraints its type cannot express (openapi generate and asyncapi generate only). Overrides validation in config.'
     default: 'false'
+  envelopes:
+    description: 'Emit pure in-memory message envelopes, channel message enums, and channel address/parameter helpers alongside schema types (asyncapi generate only). Overrides asyncapi.envelopes in config.'
+    default: 'false'
   allow-codegen-extensions:
     description: 'Apply code-bearing extensions from the description such as x-rust-attrs (openapi generate and asyncapi generate only).'
     default: 'false'
